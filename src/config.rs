@@ -104,8 +104,10 @@ pub struct KafkaConfig {
     /// Legacy PHP setting with no runtime effect.
     #[env("KAFKA_PARTITION", default = 0)]
     pub partition: i32,
-    /// Default producer compression codec.
-    #[env("KAFKA_COMPRESSION_TYPE", default = "snappy")]
+    /// Default producer compression codec. `none` works with every bundled
+    /// librdkafka build; set `gzip`, `snappy`, `lz4`, or `zstd` when the linked
+    /// librdkafka supports it.
+    #[env("KAFKA_COMPRESSION_TYPE", default = "none")]
     pub compression: String,
     /// Enable verbose librdkafka diagnostics.
     #[env("KAFKA_DEBUG", default = false)]

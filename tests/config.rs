@@ -8,7 +8,7 @@ use laravel_rust_kafka::{
 };
 
 #[test]
-fn defaults_match_php_option_maps() {
+fn defaults_match_expected_option_maps() {
     let global = KafkaConfig {
         brokers: "broker".into(),
         consumer_group_id: Some("group".into()),
@@ -28,7 +28,7 @@ fn defaults_match_php_option_maps() {
     assert_eq!(producer.len(), 3);
     assert_eq!(producer["bootstrap.servers"], "broker");
     assert_eq!(producer["metadata.broker.list"], "broker");
-    assert_eq!(producer["compression.codec"], "snappy");
+    assert_eq!(producer["compression.codec"], "none");
 }
 
 #[test]

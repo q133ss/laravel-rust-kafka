@@ -37,7 +37,7 @@ Set `KAFKA_BROKERS` to a comma-separated bootstrap address list. The provider re
 | `KAFKA_CONSUMER_DEFAULT_TIMEOUT` | `2000` ms |
 | `KAFKA_AUTO_COMMIT` | `true` |
 | `KAFKA_OFFSET_RESET` | `latest` |
-| `KAFKA_COMPRESSION_TYPE` | `snappy` |
+| `KAFKA_COMPRESSION_TYPE` | `none` |
 | `KAFKA_SECURITY_PROTOCOL` | `PLAINTEXT` |
 | `MESSAGE_ID_KEY` | `laravel-kafka::message-id` |
 

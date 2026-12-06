@@ -15,7 +15,7 @@ Register `KafkaServiceProvider` to load the `KafkaConfig` section. Set values in
 | `KAFKA_AUTO_COMMIT` | `true` | Post-processing offset commits |
 | `KAFKA_ERROR_SLEEP` | `5` | Legacy key |
 | `KAFKA_PARTITION` | `0` | Legacy key |
-| `KAFKA_COMPRESSION_TYPE` | `snappy` | Producer compression |
+| `KAFKA_COMPRESSION_TYPE` | `none` | Producer compression. Set `snappy`/`gzip`/`lz4`/`zstd` when the linked librdkafka supports it. |
 | `KAFKA_DEBUG` | `false` | Librdkafka debug diagnostics |
 | `KAFKA_CACHE_STORE` | `database` | Laravel store for restart signals. Also accepts the legacy `KAFKA_CACHE_DRIVER`, `CACHE_DRIVER`, and `CACHE_STORE`. |
 | `MESSAGE_ID_KEY` | `laravel-kafka::message-id` | Correlation header |
