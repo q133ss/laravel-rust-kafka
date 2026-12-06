@@ -38,3 +38,31 @@ pub(crate) async fn dispatch_if_scoped<E: Send + Sync + 'static>(event: E) -> cr
     }
     Ok(())
 }
+
+/// A record received from Kafka before deserialization.
+#[derive(Event, Clone, Debug)]
+#[event(at_dispatch)]
+pub struct StartedConsumingMessage {
+    /// The source record.
+    pub message: crate::message::ConsumedMessage,
+}
+
+/// A record successfully processed by the handler pipeline.
+#[derive(Event, Clone, Debug)]
+#[event(at_dispatch)]
+pub struct MessageConsumed {
+    /// The decoded message.
+    pub message: crate::message::ConsumedMessage,
+}
+
+/// A record received confirmation from the dead-letter topic.
+#[derive(Event, Clone, Debug)]
+#[event(at_dispatch)]
+pub struct MessageSentToDlq {
+    /// Source record including original raw bytes and headers.
+    pub message: crate::message::ConsumedMessage,
+    /// Key used for the dead-letter record.
+    pub key: Option<bytes::Bytes>,
+    /// Final processing failure.
+    pub error: std::sync::Arc<crate::error::HandlerError>,
+}

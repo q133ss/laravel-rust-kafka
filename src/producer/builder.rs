@@ -21,6 +21,7 @@ pub struct ProducerBuilder {
     flush_timeout: Option<Duration>,
     transactional_retries: Option<u32>,
     async_send: bool,
+    fake: Option<Arc<crate::testing::FakeState>>,
 }
 
 impl ProducerBuilder {
@@ -39,6 +40,7 @@ impl ProducerBuilder {
             flush_timeout: None,
             transactional_retries: None,
             async_send: false,
+            fake: None,
         }
     }
 
@@ -188,6 +190,19 @@ impl ProducerBuilder {
         self
     }
 
+    pub(crate) fn with_fake(mut self, fake: Option<Arc<crate::testing::FakeState>>) -> Self {
+        self.fake = fake;
+        self
+    }
+
+    pub(crate) fn without_transactions(mut self) -> Self {
+        self.config
+            .connection
+            .options
+            .shift_remove("transactional.id");
+        self
+    }
+
     /// Opens a producer session.
     pub fn build(self) -> Result<Producer> {
         self.message
@@ -216,9 +231,13 @@ impl ProducerBuilder {
             ));
         }
         let config = client_config(options)?;
-        let backend = backend::connect(&config, self.callbacks.clone())?;
+        let backend: Box<dyn backend::ProducerBackend> = if let Some(state) = &self.fake {
+            Box::new(super::fake::FakeProducer(state.clone()))
+        } else {
+            backend::connect(&config, self.callbacks.clone())?
+        };
         Ok(Producer(Arc::new(Inner {
-            backend,
+            backend: Arc::from(backend),
             state: Arc::new(tokio::sync::Mutex::new(State::default())),
             serializer: self.serializer.clone(),
             message_id: self.global.message_id_key.as_str().into(),

@@ -1,6 +1,6 @@
 //! Errors returned by the Kafka integration.
 
-use std::{collections::BTreeMap, error::Error};
+use std::{collections::BTreeMap, error::Error, sync::Arc};
 
 /// A Kafka operation result.
 pub type Result<T> = std::result::Result<T, KafkaError>;
@@ -12,11 +12,11 @@ pub trait ContextAware {
 }
 
 /// An application error and its optional dead-letter metadata.
-#[derive(Debug, thiserror::Error)]
+#[derive(Clone, Debug, thiserror::Error)]
 #[error("{source}")]
 pub struct HandlerError {
     #[source]
-    source: Box<dyn Error + Send + Sync>,
+    source: Arc<dyn Error + Send + Sync>,
     context: BTreeMap<String, String>,
     class: &'static str,
     code: i32,
@@ -26,7 +26,7 @@ impl HandlerError {
     /// Wraps an application error.
     pub fn new<E: Error + Send + Sync + 'static>(error: E) -> Self {
         Self {
-            source: Box::new(error),
+            source: Arc::new(error),
             context: BTreeMap::new(),
             class: std::any::type_name::<E>(),
             code: 0,
@@ -73,6 +73,35 @@ impl From<KafkaError> for HandlerError {
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum KafkaError {
+    /// A schema registry lookup or definition failed.
+    #[cfg(feature = "avro")]
+    #[error("Kafka schema registry error: {0}")]
+    SchemaRegistry(String),
+    /// An Avro datum could not be encoded.
+    #[cfg(feature = "avro")]
+    #[error("Avro serialization failed: {0}")]
+    AvroSerializer(String),
+    /// The bounded test recorder is full.
+    #[error("Kafka fake capacity exceeded")]
+    FakeCapacity,
+    /// This operation needs a real broker.
+    #[error("Kafka fake does not support {0}")]
+    FakeUnsupported(&'static str),
+    /// An offset operation requires an active consumer session.
+    #[error("Kafka consumer is inactive")]
+    ConsumerInactive,
+    /// Another task already owns the consumer loop.
+    #[error("Kafka consumer is already running")]
+    ConsumerAlreadyRunning,
+    /// A dead-letter topic requires at least one source topic.
+    #[error("a dead-letter topic requires at least one source topic")]
+    DlqWithoutTopics,
+    /// The dead-letter record did not receive delivery confirmation.
+    #[error("Kafka dead-letter delivery failed: {0}")]
+    DlqDelivery(#[source] Box<KafkaError>),
+    /// Processing stopped at a failed record.
+    #[error("Kafka consumer stopped on failure: {0}")]
+    ConsumerStopped(#[source] Box<HandlerError>),
     /// A Laravel operation failed.
     #[error("Laravel integration error: {0}")]
     Framework(String),
@@ -117,4 +146,20 @@ pub enum KafkaError {
     /// A message could not be decoded.
     #[error("message deserialization failed: {0}")]
     Deserialization(#[source] Box<dyn Error + Send + Sync>),
+}
+
+impl From<std::convert::Infallible> for KafkaError {
+    fn from(error: std::convert::Infallible) -> Self {
+        match error {}
+    }
+}
+
+impl KafkaError {
+    /// Returns the librdkafka error code when the error comes from a broker client.
+    pub fn client_code(&self) -> Option<rdkafka::types::RDKafkaErrorCode> {
+        match self {
+            Self::Client(error) => error.rdkafka_error_code(),
+            _ => None,
+        }
+    }
 }

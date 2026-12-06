@@ -271,6 +271,12 @@ impl KafkaMessage for Message {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+struct RawRecord {
+    payload: Option<Bytes>,
+    key: Option<Bytes>,
+}
+
 /// A received record with both decoded values and the original wire bytes.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ConsumedMessage {
@@ -279,8 +285,9 @@ pub struct ConsumedMessage {
     timestamp: Option<i64>,
     body: Payload,
     key: Payload,
-    raw_payload: Option<Bytes>,
-    raw_key: Option<Bytes>,
+    raw: Arc<RawRecord>,
+    #[serde(skip)]
+    lease: Option<u64>,
 }
 
 impl ConsumedMessage {
@@ -300,8 +307,11 @@ impl ConsumedMessage {
             timestamp,
             body: raw_payload.clone().into(),
             key: raw_key.clone().into(),
-            raw_payload,
-            raw_key,
+            raw: Arc::new(RawRecord {
+                payload: raw_payload,
+                key: raw_key,
+            }),
+            lease: None,
         }
     }
 
@@ -320,6 +330,15 @@ impl ConsumedMessage {
         )
     }
 
+    pub(crate) fn with_lease(mut self, lease: Option<u64>) -> Self {
+        self.lease = lease;
+        self
+    }
+
+    pub(crate) fn lease(&self) -> Option<u64> {
+        self.lease
+    }
+
     /// The offset of this record.
     pub fn offset(&self) -> i64 {
         self.offset
@@ -330,11 +349,11 @@ impl ConsumedMessage {
     }
     /// Raw payload as delivered by Kafka.
     pub fn raw_payload(&self) -> Option<&Bytes> {
-        self.raw_payload.as_ref()
+        self.raw.payload.as_ref()
     }
     /// Raw key as delivered by Kafka.
     pub fn raw_key(&self) -> Option<&Bytes> {
-        self.raw_key.as_ref()
+        self.raw.key.as_ref()
     }
     /// Deserializes the body into an application type.
     pub fn json<T: DeserializeOwned>(&self) -> Result<T> {

@@ -2,12 +2,13 @@
 
 mod backend;
 mod builder;
+mod fake;
 pub use builder::ProducerBuilder;
 
 use std::{collections::VecDeque, sync::Arc, time::Duration};
 
 use rdkafka::{error::KafkaError as ClientError, types::RDKafkaErrorCode};
-use tokio::sync::{Mutex, oneshot};
+use tokio::sync::{Mutex, Semaphore, oneshot};
 
 use crate::{
     ConfigCallbacks, KafkaError, Result,
@@ -21,6 +22,7 @@ use self::backend::{ProducerBackend, Report};
 pub type FlushCallback = dyn Fn(&[Message]) + Send + Sync;
 
 const MAX_PENDING: usize = 1024;
+static DROP_FLUSHES: Semaphore = Semaphore::const_new(4);
 
 type Receipt = oneshot::Receiver<std::result::Result<(), ClientError>>;
 
@@ -37,7 +39,7 @@ struct State {
 }
 
 struct Inner {
-    backend: Box<dyn ProducerBackend>,
+    backend: Arc<dyn ProducerBackend>,
     state: Arc<Mutex<State>>,
     serializer: Arc<dyn MessageSerializer>,
     message_id: Arc<str>,
@@ -47,6 +49,28 @@ struct Inner {
     flush_timeout: Duration,
     flush_backoff: Duration,
     async_send: bool,
+}
+
+impl Drop for Inner {
+    fn drop(&mut self) {
+        if self.async_send
+            && !self.backend.is_fake()
+            && self
+                .state
+                .try_lock()
+                .is_ok_and(|state| !state.pending.is_empty())
+            && let Ok(runtime) = tokio::runtime::Handle::try_current()
+            && let Ok(permit) = DROP_FLUSHES.try_acquire()
+        {
+            let backend = self.backend.clone();
+            runtime.spawn_blocking(move || {
+                let _permit = permit;
+                if let Err(error) = backend.flush(Duration::from_millis(100)) {
+                    tracing::debug!(%error, "Kafka producer drop flush incomplete");
+                }
+            });
+        }
+    }
 }
 
 /// An owned producer session. Clones share a bounded delivery queue and transaction state.
@@ -60,6 +84,11 @@ impl Producer {
             return Err(KafkaError::Configuration(
                 "a producer record requires a valid topic".into(),
             ));
+        }
+        if self.0.backend.is_fake() {
+            self.enqueue(&message).await?;
+            self.flush().await?;
+            return Ok(true);
         }
         let message = message.for_publish(self.0.message_id.clone());
         dispatch_if_scoped(PublishingMessage {
@@ -99,13 +128,22 @@ impl Producer {
         Ok(true)
     }
 
+    pub(crate) async fn forward(&self, message: Message) -> Result<()> {
+        let receipt = self.enqueue(&message).await?;
+        self.flush().await?;
+        if let Some(receipt) = receipt {
+            receipt.await.map_err(|_| ClientError::Canceled)??;
+        }
+        Ok(())
+    }
+
     async fn enqueue(&self, message: &Message) -> Result<Option<Receipt>> {
         let deadline = tokio::time::Instant::now().checked_add(self.0.flush_timeout);
         loop {
             let mut state = self.0.state.lock().await;
             if state.pending.len() >= MAX_PENDING {
                 drop(state);
-                self.flush().await?;
+                self.drain().await?;
             } else {
                 match self.0.backend.enqueue(message) {
                     Ok(report) => {

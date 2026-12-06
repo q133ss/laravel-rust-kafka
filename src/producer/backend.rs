@@ -17,6 +17,9 @@ pub(crate) type Report =
     Pin<Box<dyn Future<Output = rdkafka::error::KafkaResult<Delivery>> + Send>>;
 
 pub(crate) trait ProducerBackend: Send + Sync {
+    fn is_fake(&self) -> bool {
+        false
+    }
     fn enqueue(&self, message: &Message) -> Result<Report>;
     fn flush(&self, timeout: Duration) -> Result<()>;
     fn init(&self, timeout: Duration) -> Result<()>;

@@ -2,6 +2,8 @@
 
 use std::sync::Arc;
 
+use crate::{KafkaError, console::LaravelRestartSource, logging::KafkaLogger};
+use laravel::cache::{CacheManager, Repository};
 use tokio::sync::OnceCell;
 
 use crate::{
@@ -16,6 +18,9 @@ use crate::{
 pub struct KafkaManager {
     pub(crate) config: Arc<KafkaConfig>,
     asynchronous: Arc<OnceCell<Producer>>,
+    logger: Option<Arc<dyn KafkaLogger>>,
+    cache: Option<Arc<CacheManager>>,
+    fake: Option<Arc<crate::testing::FakeState>>,
 }
 
 impl KafkaManager {
@@ -23,6 +28,9 @@ impl KafkaManager {
     pub fn new(config: KafkaConfig) -> Self {
         Self {
             config: Arc::new(config),
+            logger: None,
+            cache: None,
+            fake: None,
             asynchronous: Arc::new(OnceCell::new()),
         }
     }
@@ -31,13 +39,60 @@ impl KafkaManager {
     pub fn fresh(&self) -> Self {
         Self {
             config: self.config.clone(),
+            logger: self.logger.clone(),
+            cache: self.cache.clone(),
+            fake: self.fake.clone(),
             asynchronous: Arc::new(OnceCell::new()),
         }
     }
 
     /// Starts a synchronous publish operation.
     pub fn publish(&self, topic: impl Into<Arc<str>>) -> ProducerBuilder {
-        ProducerBuilder::new(self.config.clone(), topic)
+        ProducerBuilder::new(self.config.clone(), topic).with_fake(self.fake.clone())
+    }
+
+    /// Starts configuration of a consumer subscription.
+    pub fn consumer<T: Into<String>>(
+        &self,
+        topics: impl IntoIterator<Item = T>,
+    ) -> crate::consumer::ConsumerBuilder {
+        let mut builder = crate::consumer::ConsumerBuilder::new(self.config.clone(), topics);
+        if let Some(logger) = &self.logger {
+            builder = builder.with_logger(logger.clone());
+        }
+        if let Some(cache) = &self.cache
+            && self.fake.is_none()
+        {
+            builder = builder.with_restart_source(Arc::new(LaravelRestartSource {
+                cache: cache.clone(),
+                store: self.config.cache_store.clone(),
+            }));
+        }
+        builder.with_fake(self.fake.clone())
+    }
+
+    pub(crate) fn with_fake(mut self, state: Arc<crate::testing::FakeState>) -> Self {
+        self.fake = Some(state);
+        self.asynchronous = Arc::new(OnceCell::new());
+        self
+    }
+
+    pub(crate) fn with_laravel(
+        mut self,
+        logger: Arc<dyn KafkaLogger>,
+        cache: Arc<CacheManager>,
+    ) -> Self {
+        self.logger = Some(logger);
+        self.cache = Some(cache);
+        self
+    }
+
+    pub(crate) fn cache_store(&self) -> Result<Repository> {
+        self.cache
+            .as_ref()
+            .ok_or_else(|| KafkaError::Framework("Kafka manager has no cache manager".into()))?
+            .store(&self.config.cache_store)
+            .map_err(|error| KafkaError::Framework(error.to_string()))
     }
 
     /// Returns a handle to the shared asynchronous producer.
