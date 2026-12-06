@@ -10,7 +10,9 @@ use laravel_rust_kafka::{
 use rdkafka::{
     ClientConfig, Message as _,
     consumer::{Consumer, StreamConsumer},
+    error::KafkaError as ClientError,
     topic_partition_list::{Offset, TopicPartitionList},
+    types::RDKafkaErrorCode,
 };
 
 #[tokio::test]
@@ -58,9 +60,23 @@ async fn read_committed_sees_committed_and_filters_aborted_records() {
         .add_partition_offset(&topic, 0, Offset::Beginning)
         .unwrap();
     consumer.assign(&assignment).unwrap();
-    let record = tokio::time::timeout(timeout, consumer.recv())
-        .await
-        .unwrap()
-        .unwrap();
+    let record = tokio::time::timeout(timeout, async {
+        loop {
+            match consumer.recv().await {
+                Ok(record) => break record,
+                Err(ClientError::MessageConsumption(
+                    RDKafkaErrorCode::BrokerTransportFailure
+                    | RDKafkaErrorCode::AllBrokersDown
+                    | RDKafkaErrorCode::RequestTimedOut
+                    | RDKafkaErrorCode::OperationTimedOut,
+                )) => {
+                    tokio::time::sleep(Duration::from_millis(100)).await;
+                }
+                Err(error) => panic!("transaction consumer failed: {error}"),
+            }
+        }
+    })
+    .await
+    .unwrap();
     assert_eq!(record.payload(), Some(b"committed".as_slice()));
 }
