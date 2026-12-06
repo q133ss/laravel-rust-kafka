@@ -66,4 +66,6 @@ The first 24-hour soak and fuzz attempts were interrupted when WSL restarted. No
 
 ## Platform and release status
 
-Native macOS and Windows test executions are pending. CI definitions exist, but no remote branch or workflow was executed by this task. GSSAPI credentials and a Kerberos broker were unavailable. The local report records build and release checks separately from the soak and platform gates.
+GitHub Actions passed on Linux, macOS, and Windows for the release commit. The broker workflow passed cross-language, consumer-group, transaction, fault-injection, TLS, SASL PLAIN, OAuth, and commit-authorization scenarios. The GitHub release `v0.1.0` points at commit `2474a7418a7e86d43c99f230e74d15dd133a516e`.
+
+The 24-hour soak and fuzz runs, GSSAPI, and SCRAM against a secured broker remain follow-up gates. The local report records those separately from the completed CI gates.

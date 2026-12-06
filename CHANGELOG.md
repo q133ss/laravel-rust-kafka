@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-07)
 
 - Add synchronous and asynchronous Kafka producers and explicit transactions.
 - Add consumers, middleware, retry and recovery policies, a confirmed DLQ, and ownership-checked offset commits.

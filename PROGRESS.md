@@ -2,7 +2,7 @@
 
 ## Current stage
 
-Implementation is complete for the 0.1.0 port, including the review fixes. Rust tests, feature builds, lint, documentation, and packaging pass locally. Release publication remains gated on the long-running and cross-platform checks below.
+0.1.0 is released on GitHub at tag `v0.1.0` (commit `2474a74`). Linux, macOS, Windows, broker integration, PHP interoperability, security, lint, documentation, and packaging checks pass. The 24-hour soak/fuzz and GSSAPI/SCRAM matrix remain follow-up gates.
 
 ## Completed
 
