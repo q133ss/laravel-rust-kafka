@@ -1,0 +1,22 @@
+[package]
+name = "laravel-rust-kafka-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+apache-avro = "0.23"
+bytes = "1"
+libfuzzer-sys = "0.4"
+laravel-rust-kafka = { path = "..", features = ["avro"] }
+tokio = { version = "1", features = ["rt", "time"] }
+
+[[bin]]
+name = "wire_formats"
+path = "fuzz_targets/wire_formats.rs"
+test = false
+doc = false
+bench = false

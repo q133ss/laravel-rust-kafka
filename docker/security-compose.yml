@@ -1,0 +1,35 @@
+name: laravel-rust-kafka-security
+services:
+  kafka:
+    image: apache/kafka:4.1.1
+    entrypoint: ["/bin/bash", "/fixtures/configure.sh"]
+    ports:
+      - "127.0.0.1:19192:19192"
+      - "127.0.0.1:19193:19193"
+      - "127.0.0.1:19194:19194"
+    volumes:
+      - ./security:/fixtures:ro
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_LISTENERS: INTERNAL://:29092,CONTROLLER://:29093,TLS://:19192,PLAIN://:19193,TOKEN://:19194
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092,TLS://localhost:19192,PLAIN://localhost:19193,TOKEN://localhost:19194
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT,TLS:SSL,PLAIN:SASL_PLAINTEXT,TOKEN:SASL_PLAINTEXT
+      KAFKA_SSL_KEYSTORE_LOCATION: /tmp/server.p12
+      KAFKA_SSL_KEYSTORE_TYPE: PKCS12
+      KAFKA_SSL_KEYSTORE_PASSWORD: test-password
+      KAFKA_SSL_KEY_PASSWORD: test-password
+      KAFKA_LISTENER_NAME_PLAIN_SASL_ENABLED_MECHANISMS: PLAIN
+      KAFKA_LISTENER_NAME_PLAIN_PLAIN_SASL_JAAS_CONFIG: 'org.apache.kafka.common.security.plain.PlainLoginModule required user_fixture="fixture-password";'
+      KAFKA_LISTENER_NAME_TOKEN_SASL_ENABLED_MECHANISMS: OAUTHBEARER
+      KAFKA_LISTENER_NAME_TOKEN_OAUTHBEARER_SASL_JAAS_CONFIG: 'org.apache.kafka.common.security.oauthbearer.OAuthBearerLoginModule required;'
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "kafka:29092", "--list"]
+      interval: 5s
+      timeout: 5s
+      retries: 18

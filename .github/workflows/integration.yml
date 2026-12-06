@@ -1,0 +1,20 @@
+name: Broker integration
+on: [push, pull_request]
+
+jobs:
+  kafka:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.99.0 --profile minimal
+      - run: docker compose -f docker/docker-compose.yml up -d --wait
+      - run: docker compose -f docker/docker-compose.yml --profile php-harness build php-harness
+      - run: cargo +1.99.0 test --locked --features avro,integration --test cross_language --test integration_kafka --test producer_tx -- --ignored
+      - run: cargo +1.99.0 test --locked --features integration --test integration_faults -- --ignored
+      - run: docker compose -f docker/security-compose.yml up -d --wait
+      - run: docker compose -f docker/security-compose.yml cp kafka:/tmp/laravel-rust-kafka-test-ca.pem /tmp/kafka-test-ca.pem
+      - run: KAFKA_TEST_TLS_CA=/tmp/kafka-test-ca.pem cargo +1.99.0 test --locked --features ssl,integration --test integration_security -- --ignored
+      - if: always()
+        run: |
+          docker compose -f docker/security-compose.yml down
+          docker compose -f docker/docker-compose.yml down
