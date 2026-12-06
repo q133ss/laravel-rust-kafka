@@ -2,7 +2,7 @@
 
 ## Current stage
 
-Stage 1, typed configuration and messages.
+Stage 2, JSON and raw codecs.
 
 ## Completed
 
@@ -11,12 +11,14 @@ Stage 1, typed configuration and messages.
 - Verified the planned versions in the crates.io index. The manifest resolves Laravel Rust 0.2.0 and rdkafka 0.40.0.
 - Ran `cargo check` successfully using Rust 1.99.0 on Ubuntu 24.04 under WSL.
 
+- Implemented the Laravel configuration section, librdkafka option filtering, typed errors, binary headers and message metadata. Ran 16 tests covering this block.
+
 ## Pending
 
-- Stage 1 through stage 15, with verification tracked in TEST_REPORT.md.
+- Stage 2 through stage 15, with verification tracked in TEST_REPORT.md.
 - Native Windows and macOS verification.
 - PHP harness. The host PHP executable is missing the rdkafka extension.
 
 ## Next
 
-Implement and verify Kafka configuration, headers, message models and serialization.
+Verify the codecs against a PHP-generated JSON fixture before starting the producer.

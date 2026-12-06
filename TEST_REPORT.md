@@ -10,3 +10,9 @@
 
 - `cargo check` passed. Cargo resolved Laravel Rust 0.2.0, rdkafka 0.40.0 and rdkafka-sys 4.11.1+2.16.0.
 - Native Windows and macOS builds are pending. The host PHP executable is missing ext-rdkafka.
+
+## Stage 1
+
+- `cargo check` and `cargo fmt --check` passed.
+- `cargo test --test config --test message --test support` passed 16 tests, 0 failures.
+- `cargo clippy --lib --test config --test message --test support -- -D warnings` passed.
