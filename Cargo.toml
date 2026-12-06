@@ -1,0 +1,45 @@
+[package]
+name = "laravel-rust-kafka"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+license = "MIT"
+description = "Apache Kafka integration for Laravel Rust"
+repository = "https://github.com/q133ss/laravel-rust-kafka"
+keywords = ["laravel", "kafka", "rdkafka", "queue", "avro"]
+categories = ["api-bindings", "asynchronous", "web-programming"]
+readme = "README.md"
+include = ["src/**", "docs/**", "examples/**", "tests/**", "README.md", "LICENSE", "NOTICE", "CHANGELOG.md", "COMPATIBILITY.md"]
+
+[package.metadata.docs.rs]
+features = ["avro"]
+
+[features]
+default = ["json"]
+json = []
+avro = ["dep:apache-avro", "dep:schema_registry_converter"]
+ssl = ["rdkafka/ssl"]
+sasl = ["rdkafka/sasl"]
+zstd = ["rdkafka/zstd"]
+cmake-build = ["rdkafka/cmake-build"]
+dynamic-linking = ["rdkafka/dynamic-linking"]
+integration = []
+full = ["json", "avro", "ssl", "sasl", "zstd"]
+
+[dependencies]
+apache-avro = { version = "0.23", optional = true }
+async-trait = "0.1"
+bytes = { version = "1", features = ["serde"] }
+indexmap = "2"
+laravel = { package = "laravel-rust", version = "=0.2.0", default-features = false }
+rdkafka = { version = "0.40", default-features = false, features = ["tokio", "libz", "tracing"] }
+schema_registry_converter = { version = "6.1", default-features = false, features = ["avro", "futures", "rustls_tls"], optional = true }
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
+tracing = "0.1"
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["test-util"] }

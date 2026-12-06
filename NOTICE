@@ -1,0 +1,5 @@
+laravel-rust-kafka is a Rust port of mateusjunges/laravel-kafka v2.13.1
+(commit 7e05df68b4848007048dd6acd2b4798e5f1beb55).
+Original project: https://github.com/mateusjunges/laravel-kafka
+Copyright (c) 2021 Mateus Junges
+The original work is distributed under the MIT license. See LICENSE.
