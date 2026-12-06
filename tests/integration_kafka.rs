@@ -155,7 +155,7 @@ async fn expired_assignment_cannot_commit_an_in_flight_record() {
     kafka
         .publish(name.clone())
         .using_serializer(RawSerializer)
-        .with_body("record")
+        .with_raw_body("record")
         .send()
         .await
         .unwrap();

@@ -34,14 +34,14 @@ async fn read_committed_sees_committed_and_filters_aborted_records() {
 
     producer.begin_transaction(timeout).await.unwrap();
     producer
-        .produce(Message::new(topic.clone()).with_body("aborted"))
+        .produce(Message::new(topic.clone()).with_raw_body("aborted"))
         .await
         .unwrap();
     producer.abort_transaction(timeout).await.unwrap();
 
     producer.begin_transaction(timeout).await.unwrap();
     producer
-        .produce(Message::new(topic.clone()).with_body("committed"))
+        .produce(Message::new(topic.clone()).with_raw_body("committed"))
         .await
         .unwrap();
     producer.commit_transaction(timeout).await.unwrap();

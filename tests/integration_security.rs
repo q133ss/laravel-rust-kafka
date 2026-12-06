@@ -44,7 +44,7 @@ async fn roundtrip(brokers: &str, authentication: Authentication) {
         .publish(name.clone())
         .using_serializer(RawSerializer)
         .with_option("message.timeout.ms", 10000)
-        .with_body("verified");
+        .with_raw_body("verified");
     let consumer = kafka
         .consumer([name.clone()])
         .assign_partitions(vec![TopicPartition::new(&name, 0, Offset::Beginning)])
@@ -156,7 +156,7 @@ async fn real_broker_commit_authorization_failure_preserves_offset() {
         .publish(&*topic)
         .with_sasl(sasl.clone())
         .using_serializer(RawSerializer)
-        .with_body("processed")
+        .with_raw_body("processed")
         .send()
         .await
         .unwrap();

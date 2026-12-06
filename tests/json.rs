@@ -45,6 +45,24 @@ async fn php_json_fixture_decodes_and_roundtrips_semantically() {
 }
 
 #[tokio::test]
+async fn string_bodies_are_json_strings_while_raw_bytes_are_explicit() {
+    let encoded = JsonSerializer
+        .serialize(Message::new("topic").with_body("hello"))
+        .await
+        .unwrap();
+    assert_eq!(
+        encoded.body().wire_bytes().unwrap().unwrap().as_ref(),
+        b"\"hello\""
+    );
+
+    let raw = JsonSerializer
+        .serialize(Message::new("topic").with_raw_body("hello"))
+        .await
+        .unwrap();
+    assert_eq!(raw.body().wire_bytes().unwrap().unwrap().as_ref(), b"hello");
+}
+
+#[tokio::test]
 async fn preserves_tombstone_and_json_null_distinction() {
     let tombstone = JsonSerializer
         .serialize(Message::new("topic").with_body(Payload::Tombstone))

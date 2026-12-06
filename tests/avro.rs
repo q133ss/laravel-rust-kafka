@@ -67,7 +67,7 @@ async fn distinguishes_tombstones_and_unmapped_binary_and_rejects_malformed_fram
     let registry = registry();
     let producer = AvroSerializer::new(registry.clone());
     let no_mapping = producer
-        .serialize(Message::new("unmapped").with_body("raw"))
+        .serialize(Message::new("unmapped").with_raw_body("raw"))
         .await
         .unwrap();
     assert_eq!(
@@ -92,6 +92,28 @@ async fn distinguishes_tombstones_and_unmapped_binary_and_rejects_malformed_fram
             Err(KafkaError::Deserialization(_))
         ));
     }
+}
+
+#[tokio::test]
+async fn string_bodies_encode_as_avro_strings() {
+    let registry = Arc::new(ConfluentSchemaRegistry::new("http://127.0.0.1:1").unwrap());
+    registry.add_body_schema_for_topic(
+        "strings",
+        KafkaAvroSchema::latest("strings-value")
+            .with_definition(ResolvedAvroSchema::parse(77, "\"string\"", []).unwrap()),
+    );
+    let encoded = AvroSerializer::new(registry.clone())
+        .serialize(Message::new("strings").with_body("hello"))
+        .await
+        .unwrap();
+    let body = encoded.body().wire_bytes().unwrap().cloned();
+    assert_eq!(body.as_deref().unwrap(), b"\x00\x00\x00\x00\x4d\x0ahello");
+    let received = ConsumedMessage::new("strings", 0, 0, None, Headers::new(), body, None);
+    let decoded = AvroDeserializer::new(registry)
+        .deserialize(received)
+        .await
+        .unwrap();
+    assert_eq!(decoded.json::<String>().unwrap(), "hello");
 }
 
 #[tokio::test]

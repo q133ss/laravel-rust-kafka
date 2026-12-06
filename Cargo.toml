@@ -6,10 +6,12 @@ rust-version = "1.99"
 license = "MIT"
 description = "Apache Kafka integration for Laravel Rust"
 repository = "https://github.com/q133ss/laravel-rust-kafka"
+homepage = "https://github.com/q133ss/laravel-rust-kafka"
+documentation = "https://docs.rs/laravel-rust-kafka"
 keywords = ["laravel", "kafka", "rdkafka", "queue", "avro"]
 categories = ["api-bindings", "asynchronous", "web-programming"]
 readme = "README.md"
-include = ["src/**", "docs/**", "examples/**", "tests/**", "README.md", "LICENSE", "NOTICE", "CHANGELOG.md", "COMPATIBILITY.md", "TEST_REPORT.md"]
+include = ["src/**", "docs/**", "examples/**", "scripts/**", "tests/**", "README.md", "LICENSE", "NOTICE", "CHANGELOG.md", "COMPATIBILITY.md", "TEST_REPORT.md"]
 
 [package.metadata.docs.rs]
 features = ["avro"]
@@ -53,3 +55,17 @@ required-features = ["json"]
 [[example]]
 name = "avro"
 required-features = ["avro"]
+
+[[example]]
+name = "async_producer"
+required-features = ["json"]
+
+[[example]]
+name = "manual_commit"
+
+[[example]]
+name = "dlq"
+
+[[example]]
+name = "laravel_app"
+path = "examples/laravel_app/main.rs"

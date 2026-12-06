@@ -39,15 +39,26 @@ Ran `vendor/bin/phpunit --no-coverage --configuration phpunit.xml` in a separate
 | `cargo fmt --check` | Passed. |
 | `cargo check --locked` | Passed. |
 | `cargo check --locked --no-default-features` | Passed. |
-| `cargo test --locked` | 45 passed, 0 failed, including two README doctests. |
-| `cargo test --locked --all-features` | 50 passed, 0 failed. 16 integration cases are explicitly ignored in this command and run with broker fixtures separately. |
+| `cargo test --locked` | 50 passed, 0 failed, including two README doctests. |
+| `cargo test --locked --all-features` | 56 passed, 0 failed. 16 integration cases are explicitly ignored in this command and run with broker fixtures separately. |
+| `cargo test --locked --no-default-features` | 46 passed, 0 failed. |
 | `cargo clippy --locked --all-targets --all-features -- -D warnings` | Passed. |
 | `RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps --all-features` | Passed. |
 | Feature builds with defaults disabled | JSON, Avro, SSL, SASL, Zstd, CMake, dynamic linking, and the full static bundle passed. |
 
+## Regression coverage added after review
+
+| Behavior | Test |
+| --- | --- |
+| A batched consumer flushes already processed offsets before returning `ConsumerStopped`; the failed record stays uncommitted. | `tests/committer.rs::batch_commit_flushes_processed_offsets_before_stop_on_failure_returns` |
+| `on_stop_consuming` can still commit through its handle because the native session is closed after the callback. | `tests/committer.rs::stop_callback_can_commit_before_the_session_is_released` |
+| A stop request left by a previous run is cleared by the next `consume()`. | `tests/committer.rs::a_stop_request_from_a_previous_run_is_cleared_by_the_next_consume` |
+| `with_body(&str)` emits a JSON string while `with_raw_body` remains binary. | `tests/json.rs::string_bodies_are_json_strings_while_raw_bytes_are_explicit`, `tests/avro.rs::string_bodies_encode_as_avro_strings` |
+| PHP-style mixed arrays in `with_body_key` are converted to objects and back to lists when possible. | `tests/message.rs::body_fields_handle_php_style_mixed_arrays` |
+
 ## Packaging
 
-`cargo package --locked --list` listed 79 files. `cargo publish --locked --dry-run` packaged and verified the source crate on revision `5a50a42`. Cargo skipped the upload in dry-run mode.
+`cargo package --locked --list` lists 93 files. `cargo publish --locked --dry-run` packaged and verified the source crate. Cargo skips the upload in dry-run mode.
 
 ## Long-running verification
 

@@ -118,7 +118,7 @@ async fn flush_timeout_keeps_delivery_for_a_later_attempt() {
         .build()
         .unwrap();
     producer
-        .produce(Message::new(topic).with_body("body"))
+        .produce(Message::new(topic).with_raw_body("body"))
         .await
         .unwrap();
     assert!(producer.flush().await.is_err());

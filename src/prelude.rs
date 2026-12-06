@@ -8,7 +8,9 @@ pub use crate::{
     consumer::{CommitTarget, ConsumerBuilder, ConsumerHandle, Offset, TopicPartition},
     error::HandlerError,
     handler::{Handler, Middleware, Next, QueuedHandler, handler_fn},
-    message::{ConsumedMessage, ConsumerMessage, Headers, KafkaMessage, Message, Payload},
+    message::{
+        ConsumedMessage, ConsumerMessage, Headers, IntoBody, KafkaMessage, Message, Payload,
+    },
     producer::{Producer, ProducerBuilder},
 };
 pub use std::sync::Arc;

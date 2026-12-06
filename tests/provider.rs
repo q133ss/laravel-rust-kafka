@@ -81,7 +81,7 @@ async fn command_requires_topics_and_known_handler_and_accepts_php_aliases() {
         .await
         .publish("cli")
         .using_serializer(RawSerializer)
-        .with_body("data")
+        .with_raw_body("data")
         .send()
         .await
         .unwrap();
@@ -155,7 +155,7 @@ async fn laravel_events_share_the_wire_message_identifier() {
         kafka
             .publish("events")
             .using_serializer(RawSerializer)
-            .with_body("payload")
+            .with_raw_body("payload")
             .with_flush_callback(move |messages| {
                 *copy.lock().unwrap() =
                     Some(messages[0].get_message_identifier().unwrap().to_string());

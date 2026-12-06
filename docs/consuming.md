@@ -8,4 +8,4 @@ Automatic commit advances each completed record, including ultimately failed rec
 
 Set `max.poll.interval.ms` high enough for processing time, retry backoff, and broker commit latency. The consumer does one record at a time. When the broker removes the assignment, commits for its old lease are skipped. Kafka also fences outdated group generations.
 
-Before and after callbacks run around consumer iterations. The stop callback runs on clean shutdown. Use a supervisor to restart after `kafka:restart-consumers` or provide your own restart source for standalone consumers.
+Before and after callbacks run around consumer iterations. The stop callback runs on clean shutdown, before the native session is released, so it can still use the supplied handle to commit a final offset. A new `consume()` clears any previous stop request. Use a supervisor to restart after `kafka:restart-consumers` or provide your own restart source for standalone consumers.

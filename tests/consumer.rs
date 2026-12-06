@@ -50,6 +50,7 @@ impl Fixture {
     }
 
     async fn publish(&self, topic: &str, partition: i32, body: impl Into<Payload>) {
+        let body: Payload = body.into();
         self.manager
             .publish(topic)
             .using_serializer(RawSerializer)

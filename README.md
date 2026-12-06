@@ -61,7 +61,7 @@ async fn publish_order(kafka: Inject<KafkaManager>) -> laravel::Result<()> {
 }
 ```
 
-`send` awaits a broker delivery report. For repeated sends, use `kafka.async_publish("orders")`, await each enqueue, and call `flush().await` before dropping the producer or exiting. Use `Payload::Tombstone` for Kafka null, and `RawSerializer` and `RawDeserializer` for binary records. See [producing](docs/producing.md).
+`send` awaits a broker delivery report. For repeated sends, use `kafka.async_publish("orders")`, await each enqueue, and call `flush().await` before dropping the producer or exiting. Use `Payload::Tombstone` for Kafka null, and `RawSerializer` and `RawDeserializer` for binary records. `with_body(&str)` is a JSON string; use `with_raw_body` or `Payload::Bytes` for uninterpreted bytes. See [producing](docs/producing.md).
 
 ## Consumers
 
@@ -97,6 +97,16 @@ Enable `avro`. Create a `ConfluentSchemaRegistry`, register topic-to-subject map
 ## Testing
 
 `KafkaFake::install(&app).await` swaps the container binding for subsequent requests, commands, and resolutions. Feed it decoded records through `should_receive_messages` and inspect outgoing records with `assert_published_on`, `assert_published_times`, or `assert_nothing_published`. See [testing](docs/testing.md) and [the verification report](TEST_REPORT.md).
+
+## More documentation
+
+- [Architecture](docs/architecture.md)
+- [Consumer command](docs/consumer-command.md)
+- [Middleware](docs/middleware.md)
+- [Manual commit](docs/manual-commit.md)
+- [Dead-letter queue](docs/dead-letter-queue.md)
+- [Performance](docs/performance.md)
+- [Troubleshooting](docs/troubleshooting.md)
 
 ## Migration and compatibility
 

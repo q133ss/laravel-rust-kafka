@@ -91,6 +91,20 @@ fn consumed_message_retains_raw_values_and_broker_coordinates() {
 }
 
 #[test]
+fn body_fields_handle_php_style_mixed_arrays() {
+    let message = Message::new("orders")
+        .with_body(json!([1, 2]))
+        .with_body_key("name", "order")
+        .unwrap();
+    assert_eq!(
+        message.body().json::<Value>().unwrap(),
+        json!({"0": 1, "1": 2, "name": "order"})
+    );
+    let message = message.forget_body_key("name").unwrap();
+    assert_eq!(message.body().json::<Value>().unwrap(), json!([1, 2]));
+}
+
+#[test]
 fn body_field_requires_an_object() {
     assert!(matches!(
         Message::new("orders")

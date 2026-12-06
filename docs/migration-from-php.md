@@ -4,7 +4,7 @@
 | --- | --- |
 | `Kafka::publish()->onTopic($topic)` | `kafka.publish(topic)` from an injected manager |
 | `Kafka::asyncPublish()` | `kafka.async_publish(topic)` followed by explicit flush |
-| `withKafkaKey` and `withBody` | `with_kafka_key` and `with_body` with typed payloads |
+| `withKafkaKey` and `withBody` | `with_kafka_key` and `with_body` with typed payloads. Strings are JSON strings; use `with_raw_body` or `Payload::Bytes` for binary payloads. |
 | `withHandler` | Implement `Handler` or wrap an async closure with `handler_fn` |
 | `withManualCommit` | `with_manual_commit` and `handle.commit(&message).await` |
 | `ShouldQueue` | Laravel Rust job with `QueuedHandler` |

@@ -21,7 +21,7 @@ async fn main() -> Result<()> {
     producer.begin_transaction(timeout).await?;
     for value in ["order-1", "order-2"] {
         if let Err(error) = producer
-            .produce(Message::new("orders").with_body(value))
+            .produce(Message::new("orders").with_raw_body(value))
             .await
         {
             producer.abort_transaction(timeout).await?;

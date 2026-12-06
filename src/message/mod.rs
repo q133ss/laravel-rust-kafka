@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 use bytes::Bytes;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
-use serde_json::Value;
+use serde_json::{Map, Value};
 use uuid::Uuid;
 
 use crate::{KafkaError, Result, config::DEFAULT_MESSAGE_ID_KEY};
@@ -88,6 +88,98 @@ impl From<Option<Bytes>> for Payload {
     fn from(value: Option<Bytes>) -> Self {
         value.map_or(Self::Tombstone, Self::Bytes)
     }
+}
+
+/// Converts application values into a message body.
+///
+/// Strings are JSON strings, matching PHP's default `JsonSerializer`. Use
+/// [`Payload::from`] or [`Message::with_raw_body`] when the body is a raw byte
+/// payload for [`RawSerializer`](crate::message::raw::RawSerializer), a binary
+/// key, or a binary Avro field.
+pub trait IntoBody {
+    /// Converts the value into a body payload.
+    fn into_body(self) -> Payload;
+}
+
+impl IntoBody for Payload {
+    fn into_body(self) -> Payload {
+        self
+    }
+}
+impl IntoBody for Value {
+    fn into_body(self) -> Payload {
+        Payload::from(self)
+    }
+}
+impl IntoBody for &Value {
+    fn into_body(self) -> Payload {
+        Payload::from(self.clone())
+    }
+}
+impl IntoBody for &str {
+    fn into_body(self) -> Payload {
+        Payload::from(Value::String(self.to_owned()))
+    }
+}
+impl IntoBody for String {
+    fn into_body(self) -> Payload {
+        Payload::from(Value::String(self))
+    }
+}
+impl IntoBody for &String {
+    fn into_body(self) -> Payload {
+        Payload::from(Value::String(self.clone()))
+    }
+}
+impl IntoBody for Bytes {
+    fn into_body(self) -> Payload {
+        Payload::Bytes(self)
+    }
+}
+impl IntoBody for Vec<u8> {
+    fn into_body(self) -> Payload {
+        Payload::Bytes(self.into())
+    }
+}
+impl IntoBody for &[u8] {
+    fn into_body(self) -> Payload {
+        Payload::Bytes(Bytes::copy_from_slice(self))
+    }
+}
+impl IntoBody for Option<Bytes> {
+    fn into_body(self) -> Payload {
+        Payload::from(self)
+    }
+}
+
+fn append_body_field(
+    body: &mut Value,
+    key: impl Into<String>,
+    value: impl Serialize,
+) -> Result<()> {
+    if let Value::Array(items) = body {
+        let mut fields = Map::with_capacity(items.len());
+        for (index, item) in std::mem::take(items).into_iter().enumerate() {
+            fields.insert(index.to_string(), item);
+        }
+        *body = Value::Object(fields);
+    }
+    let fields = body.as_object_mut().ok_or(KafkaError::BodyNotObject)?;
+    let value =
+        serde_json::to_value(value).map_err(|error| KafkaError::Serialization(Box::new(error)))?;
+    fields.insert(key.into(), value);
+    Ok(())
+}
+
+fn list_from_object(map: Map<String, Value>) -> Option<Vec<Value>> {
+    let mut values = Vec::with_capacity(map.len());
+    for (index, value) in map {
+        if index.parse::<usize>().ok()? != values.len() {
+            return None;
+        }
+        values.push(value);
+    }
+    Some(values)
 }
 
 /// Common metadata carried by outgoing and received records.
@@ -189,24 +281,29 @@ impl Message {
     }
 
     /// Replaces the payload.
-    pub fn with_body(mut self, body: impl Into<Payload>) -> Self {
-        self.body = body.into();
+    ///
+    /// Strings become JSON strings, matching PHP's default JSON serializer.
+    /// Pass a [`Payload::Bytes`] value or use [`Message::with_raw_body`] for
+    /// uninterpreted bytes.
+    pub fn with_body(mut self, body: impl IntoBody) -> Self {
+        self.body = body.into_body();
         self
     }
 
-    /// Sets a field on the JSON object. The initial empty array can acquire named fields.
+    /// Replaces the payload with uninterpreted bytes.
+    pub fn with_raw_body(mut self, body: impl AsRef<[u8]>) -> Self {
+        self.body = Payload::Bytes(Bytes::copy_from_slice(body.as_ref()));
+        self
+    }
+
+    /// Sets a field on the JSON object. Arrays acquire stringified numeric keys,
+    /// matching PHP's JSON encoding of mixed arrays.
     pub fn with_body_key(mut self, key: impl Into<String>, value: impl Serialize) -> Result<Self> {
         let Payload::Json(ref mut body) = self.body else {
             return Err(KafkaError::BodyNotObject);
         };
         let body = Arc::make_mut(body);
-        if matches!(body, Value::Array(items) if items.is_empty()) {
-            *body = Value::Object(Default::default());
-        }
-        let fields = body.as_object_mut().ok_or(KafkaError::BodyNotObject)?;
-        let value = serde_json::to_value(value)
-            .map_err(|error| KafkaError::Serialization(Box::new(error)))?;
-        fields.insert(key.into(), value);
+        append_body_field(body, key, value)?;
         Ok(self)
     }
 
@@ -218,11 +315,15 @@ impl Message {
         let body = Arc::make_mut(body);
         match body {
             Value::Object(map) => {
-                if map.remove(key).is_some() && map.is_empty() {
+                map.remove(key);
+                if map.is_empty() {
                     *body = Value::Array(Vec::new());
+                } else if let Some(items) = list_from_object(map.clone()) {
+                    *body = Value::Array(items);
                 }
             }
-            Value::Array(items) if items.is_empty() => {}
+            // PHP `unset` on an array with a string key is a no-op.
+            Value::Array(_) => {}
             _ => return Err(KafkaError::BodyNotObject),
         }
         Ok(self)
@@ -361,8 +462,17 @@ impl ConsumedMessage {
     }
 
     /// Replaces the decoded payload while retaining the original bytes.
-    pub fn with_body(mut self, body: impl Into<Payload>) -> Self {
-        self.body = body.into();
+    ///
+    /// Strings become JSON strings. Use [`ConsumedMessage::with_raw_body`] for
+    /// uninterpreted bytes.
+    pub fn with_body(mut self, body: impl IntoBody) -> Self {
+        self.body = body.into_body();
+        self
+    }
+
+    /// Replaces the decoded payload with uninterpreted bytes.
+    pub fn with_raw_body(mut self, body: impl AsRef<[u8]>) -> Self {
+        self.body = Payload::Bytes(Bytes::copy_from_slice(body.as_ref()));
         self
     }
 

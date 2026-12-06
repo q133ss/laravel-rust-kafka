@@ -83,6 +83,9 @@ impl Consumer {
             .running
             .try_lock()
             .map_err(|_| KafkaError::ConsumerAlreadyRunning)?;
+        // PHP's consume() starts by clearing a previous stop request. Keep the
+        // same behavior so a consumer can be reused after stop_consuming().
+        self.handle.cancel_stop_consume();
         if self.handle.count().reached() {
             return self.on_stop().await;
         }
@@ -123,13 +126,48 @@ impl Consumer {
         } else {
             Err(KafkaError::ConsumerInactive)
         };
+        if result.is_err() {
+            // PHP does not run the stop callback when consuming exits with an
+            // exception. Still release the native session before returning.
+            if let Err(close_error) = connection.close().await {
+                tracing::error!(%close_error, "Kafka consumer close failed after consume error");
+            }
+            return result;
+        }
+
+        // Keep the committer and session alive while the stop callback runs.
+        // A callback may commit its final offset through the supplied handle.
+        let stop = self.on_stop().await;
         let close = connection.close().await;
-        result?;
+        stop?;
         close?;
-        self.on_stop().await
+        Ok(())
     }
 
     async fn run(
+        &self,
+        session: &Session,
+        committer: &dyn Committer,
+        shutdown: impl Future<Output = ()> + Send,
+    ) -> Result<()> {
+        let result = self.run_loop(session, committer, shutdown).await;
+        match committer.flush().await {
+            Ok(()) => result,
+            Err(flush_error) => {
+                if result.is_err() {
+                    tracing::error!(
+                        %flush_error,
+                        "Kafka consumer offset flush failed after the consumer stopped"
+                    );
+                    result
+                } else {
+                    Err(flush_error)
+                }
+            }
+        }
+    }
+
+    async fn run_loop(
         &self,
         session: &Session,
         committer: &dyn Committer,
@@ -223,7 +261,7 @@ impl Consumer {
                 restart_at = Instant::now().checked_add(restart_interval);
             }
         }
-        committer.flush().await
+        Ok(())
     }
 
     async fn process(&self, committer: &dyn Committer, record: ConsumedMessage) -> Result<()> {

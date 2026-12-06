@@ -109,9 +109,15 @@ impl ProducerBuilder {
         self.update(|message| message.with_key(key))
     }
 
-    /// Sets the message body.
-    pub fn with_body(self, body: impl Into<Payload>) -> Self {
+    /// Sets the message body. Strings are JSON strings; use
+    /// [`ProducerBuilder::with_raw_body`] for uninterpreted bytes.
+    pub fn with_body(self, body: impl crate::message::IntoBody) -> Self {
         self.update(|message| message.with_body(body))
+    }
+
+    /// Sets the message body to uninterpreted bytes.
+    pub fn with_raw_body(self, body: impl AsRef<[u8]>) -> Self {
+        self.update(|message| message.with_raw_body(body))
     }
 
     /// Sets one field of a JSON object or records an error for a subsequent build or send.

@@ -49,7 +49,7 @@ async fn async_producer_reports_pause_timeout_and_recovers_after_restart() {
         .with_option("message.timeout.ms", 20000)
         .build()
         .unwrap();
-    let send = |value: &'static str| producer.produce(Message::new(&*topic).with_body(value));
+    let send = |value: &'static str| producer.produce(Message::new(&*topic).with_raw_body(value));
     send("warm up").await.unwrap();
     flush_success(&producer).await;
 

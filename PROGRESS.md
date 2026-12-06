@@ -2,33 +2,33 @@
 
 ## Current stage
 
-Release verification. Rust builds, local integration checks, and packaging passed. Await the remaining duration and platform gates.
+Implementation is complete for the 0.1.0 port, including the review fixes. Rust tests, feature builds, lint, documentation, and packaging pass locally. Release publication remains gated on the long-running and cross-platform checks below.
 
 ## Completed
 
 - Read the technical plan in full and verified the original PHP checkout at v2.13.1 and commit `7e05df68b4848007048dd6acd2b4798e5f1beb55`.
-- Initialized the target crate and checked the framework and codec versions. Implemented standalone and Laravel-scoped APIs.
-- Implemented producers, transactions, binary and JSON messages, consumer handling, retries, DLQ, manual and batch commits, cooperative partition assignment, Laravel lifecycle integrations, fakes, and Avro.
-- Ran real Kafka tests for transactions, cooperative rebalancing, stale lease protection, DLQ rejection, network pause and broker restart.
-- Ran PHP 8.4 / Laravel Kafka v2.13.1 interoperability for JSON, Avro, tombstones, DLQ and transactions in both directions. Verified the original default failure and stop-on-failure offsets directly against Kafka.
-- Tested TLS peer verification, SASL PLAIN, OAuth bearer token callbacks, and broker commit authorization rejection. Verified a real Schema Registry outage and cross-process Redis restarts. Observed native SIGTERM handling on Linux.
-- Ran a one-million-record load check and a 41,001-input fuzz smoke test. See TEST_REPORT.md for measured results.
-- Started the 24-hour runs locally. Logs are written to the ignored `.verification/` directory.
-- Verified the original PHP unit suite in an isolated container checkout and documented the PHPUnit notices.
-- Completed the Rust feature matrix, lint, documentation, package list, and publish dry run.
+- Implemented standalone and Laravel-scoped producers, consumers, transactions, middleware, retries, DLQ, manual and batch commits, cooperative rebalancing, JSON, binary, Avro, fakes, commands, events, queues, cache restarts, and graceful shutdown.
+- Added the review fixes: batched offsets are flushed on every consumer exit, stop callbacks can commit before session release, a previous stop request is cleared for the next run, `with_body(&str)` has PHP-compatible JSON semantics with explicit `with_raw_body`, and PHP-style mixed arrays work with `with_body_key`.
+- Added regression tests for batch stop-on-failure, stop-callback commit, consumer reuse, string bodies in JSON and Avro, and mixed body arrays.
+- Added the remaining documentation set and examples, and included the native librdkafka setup script in the packaged crate.
+- Ran real Kafka tests for transactions, cooperative rebalancing, stale lease protection, DLQ rejection, network pause, and broker restart.
+- Ran PHP 8.4 / Laravel Kafka v2.13.1 interoperability for JSON, Avro, tombstones, DLQ, and transactions in both directions.
+- Ran TLS peer verification, SASL PLAIN, OAuth bearer callbacks, broker commit authorization rejection, a Schema Registry outage, cross-process Redis restarts, and native SIGTERM handling.
+- Verified the original PHP suite in an isolated container checkout: 196 tests, 570 assertions, 34 PHPUnit notices.
+- Completed the Rust feature matrix, Clippy, rustdoc, package list, and publish dry-run.
 
 ## Checking
 
-- Completion and results of the 24-hour fuzz and memory soak runs.
-- Native macOS and Windows checks require runners. The workflows are present.
-- The original 196 PHP scenarios have no exhaustive one-to-one Rust test mapping. Coverage evidence and intentional deviations are indexed in COMPATIBILITY.md.
+- Completion of the 24-hour memory soak and fuzz runs. The current `.verification` logs were interrupted by host disk exhaustion during review; restart both on the D: volume before release.
+- Native macOS and Windows test executions require runners. CI workflows are present.
+- GSSAPI and SCRAM against a secured broker remain unverified locally.
 
 ## Known issues and scope boundaries
 
-- Upstream librdkafka lacks the eager sticky assignor exposed by the PHP enum.
-- Dynamic all-feature builds require the linked librdkafka to support the enabled options. The Linux setup script works around the bundled CMake Zstandard finder and the system package version gap.
-- GSSAPI and SCRAM against a secured broker, and the original PHP exception/adapter variations beyond the listed tests, are not covered by the current local broker runs.
+- Upstream librdkafka lacks the eager sticky assignor exposed by the PHP enum. The builder rejects it with a configuration error.
+- `--all-features` enables dynamic linking; use `scripts/ci-librdkafka.sh` and export the printed `PKG_CONFIG_PATH`/`LD_LIBRARY_PATH`.
+- The original PHP test suite is not mapped one-to-one to Rust tests. Compatibility evidence and intentional deviations are indexed in `COMPATIBILITY.md`.
 
 ## Next action
 
-Review `.verification/*.exit` and their logs when the long runs finish. Update the release report using observed results and rerun packaging after any fixes.
+Restart the 24-hour soak and fuzz runs on D:, then run the macOS/Windows CI jobs and the GSSAPI/SCRAM broker matrix. After those gates, tag the repository and create the GitHub release.
