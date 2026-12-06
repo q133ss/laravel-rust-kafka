@@ -2,6 +2,8 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+#[cfg(feature = "avro")]
+pub mod avro;
 pub mod committer;
 pub mod config;
 pub mod config_callbacks;
