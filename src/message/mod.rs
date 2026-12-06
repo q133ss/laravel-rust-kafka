@@ -1,6 +1,12 @@
 //! Message types, ordered headers, and codecs.
 
+mod codec;
 mod headers;
+#[cfg(feature = "json")]
+pub mod json;
+pub mod raw;
+
+pub use codec::{MessageDeserializer, MessageSerializer};
 pub(crate) use headers::validate_header_key;
 pub use headers::{Header, Headers};
 

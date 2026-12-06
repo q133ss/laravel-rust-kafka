@@ -16,3 +16,9 @@
 - `cargo check` and `cargo fmt --check` passed.
 - `cargo test --test config --test message --test support` passed 16 tests, 0 failures.
 - `cargo clippy --lib --test config --test message --test support -- -D warnings` passed.
+
+## Stage 2
+
+- php tests/fixtures/generate_php_json.php generated php_json.json using the PHP serializer flags.
+- cargo test passed 21 tests, 0 failures.
+- cargo check --no-default-features passed.

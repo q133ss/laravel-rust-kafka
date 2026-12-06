@@ -2,7 +2,7 @@
 
 ## Current stage
 
-Stage 2, JSON and raw codecs.
+Stage 3, producer and transactions.
 
 ## Completed
 
@@ -13,12 +13,14 @@ Stage 2, JSON and raw codecs.
 
 - Implemented the Laravel configuration section, librdkafka option filtering, typed errors, binary headers and message metadata. Ran 16 tests covering this block.
 
+- Implemented JSON and raw codecs, verified the PHP-generated JSON fixture and exercised malformed, empty and null payloads.
+
 ## Pending
 
-- Stage 2 through stage 15, with verification tracked in TEST_REPORT.md.
+- Stage 3 through stage 15, with verification tracked in TEST_REPORT.md.
 - Native Windows and macOS verification.
 - PHP harness. The host PHP executable is missing the rdkafka extension.
 
 ## Next
 
-Verify the codecs against a PHP-generated JSON fixture before starting the producer.
+Implement producer enqueue and delivery reporting, including bounded async backlog and transactional operations.

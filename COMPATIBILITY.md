@@ -7,7 +7,7 @@ The source baseline is [mateusjunges/laravel-kafka v2.13.1](https://github.com/m
 | `Config`, `Sasl`, `RebalanceStrategy`, `config/kafka.php` | `KafkaConfig`, `ProducerConfig`, `ConsumerConfig`, `Sasl`, `SecurityProtocol`, `RebalanceStrategy` | `tests/config.rs` |
 | `AbstractMessage`, `Message`, `ConsumedMessage`, message contracts | `MessageMeta`, `Message`, `ConsumedMessage`, `KafkaMessage`, `Payload`, `Headers` | `tests/message.rs` |
 | `Timer`, `InfiniteTimer`, `MessageCounter`, `Retryable`, `NativeSleeper` | `support::Timer`, `MessageCounter`, `retry`, `NativeSleeper` | `tests/support.rs` |
-| JSON and raw codecs | Pending | Pending |
+| JSON serializer/deserializer and documented null codecs | Async traits and feature-gated JSON codecs, with always-available raw codecs | tests/json.rs, tests/raw.rs |
 | Producer, callbacks, transactions | Pending | Pending |
 | Consumer, handlers, middleware, DLQ, committers | Pending | Pending |
 | Console, service provider, factory, facade | Pending | Pending |
