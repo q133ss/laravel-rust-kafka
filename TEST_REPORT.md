@@ -22,10 +22,15 @@
 | `cargo test --locked --all-features --test cross_language -- --ignored` | 6 passed on real Kafka. JSON, Avro keys and values, tombstones, DLQ forwarding and read-committed transactions in both directions. Verified default failure and stop-on-failure offsets directly against the original PHP package. |
 | `cargo test --features integration --test integration_kafka -- --ignored` | 3 passed on real Kafka. Cooperative groups, max-poll expiry and stale offsets, and DLQ broker rejection. |
 | `cargo test --features integration --test integration_faults -- --ignored` | 1 passed. Producer detected a paused broker, delivered after recovery, and survived broker restart. |
+| `cargo test --locked --all-features --test integration_faults -- --ignored kafka_operation_fails_cleanly_while_registry_is_paused` | 1 passed. A fresh schema lookup failed within the configured timeout while the real registry was paused. |
 | `cargo test --locked --all-features --test integration_security -- --ignored` | 4 passed on real Kafka. TLS with verified peer and name, SASL PLAIN, OAuth callback, and broker commit authorization rejection after successful processing. |
 | `bash scripts/verify-lifecycle.sh` | Passed on Linux. A separate process wrote the restart token through Redis and the consumer exited cleanly. The native SIGTERM scenario exited with code 130. |
 | `KAFKA_LOAD_MESSAGES=1000000 cargo run --example soak` | Published and consumed all 1,000,000 records in sequence in 236.120 seconds on this local debug build. Mean end-to-end latency was 27,826 µs and the maximum was 559,233 µs. Sampled RSS ranged from 17,436 to 20,352 KiB. |
 | `cargo +nightly fuzz run wire_formats -- -max_total_time=30 -max_len=16384` | 41,001 inputs in 31 seconds without a crash. |
+
+## PHP reference suite
+
+Ran `vendor/bin/phpunit --no-coverage --configuration phpunit.xml` in a separate container checkout of the original commit. PHPUnit 12.5.47 on PHP 8.4.28 ran 196 tests and 570 assertions with no assertion failures or test errors and reported 34 PHPUnit notices. The PHP checkout on the host was used as a read-only source.
 
 ## Final Rust checks
 
@@ -38,11 +43,11 @@
 | `cargo test --locked --all-features` | 50 passed, 0 failed. 16 integration cases are explicitly ignored in this command and run with broker fixtures separately. |
 | `cargo clippy --locked --all-targets --all-features -- -D warnings` | Passed. |
 | `RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps --all-features` | Passed. |
-| Feature builds with defaults disabled | JSON, Avro, SSL, SASL, Zstd, CMake, and dynamic linking passed. The full static bundle is tracked separately below. |
+| Feature builds with defaults disabled | JSON, Avro, SSL, SASL, Zstd, CMake, dynamic linking, and the full static bundle passed. |
 
 ## Packaging
 
-The package list and cargo publish dry run succeeded on the documented revision before the final test and timeout-guard updates. Cargo verified the package and skipped upload in dry-run mode. Recheck packaging after those updates.
+`cargo package --locked --list` listed 79 files. `cargo publish --locked --dry-run` packaged and verified the source crate on revision `5a50a42`. Cargo skipped the upload in dry-run mode.
 
 ## Long-running verification
 
