@@ -19,12 +19,30 @@
 | Initial consumer and DLQ suite | 7 passed. Verified handler retry order, manual and batch commits, shutdown, and source offset after failed DLQ delivery. |
 | `cargo test --test provider --test queueable --test fakes` | 8 passed, 0 failed. |
 | `cargo test --features avro,integration --test avro` | 3 passed, 0 failed. |
-| Initial PHP cross-language suite | 4 passed on real Kafka. JSON, Avro keys and values, tombstones and read-committed transactions in both directions. |
+| `cargo test --locked --all-features --test cross_language -- --ignored` | 6 passed on real Kafka. JSON, Avro keys and values, tombstones, DLQ forwarding and read-committed transactions in both directions. Verified default failure and stop-on-failure offsets directly against the original PHP package. |
 | `cargo test --features integration --test integration_kafka -- --ignored` | 3 passed on real Kafka. Cooperative groups, max-poll expiry and stale offsets, and DLQ broker rejection. |
 | `cargo test --features integration --test integration_faults -- --ignored` | 1 passed. Producer detected a paused broker, delivered after recovery, and survived broker restart. |
-| `cargo test --features ssl,integration --test integration_security -- --ignored` | 3 passed on real Kafka. TLS with verified peer and name, SASL PLAIN, and OAuth callback. |
+| `cargo test --locked --all-features --test integration_security -- --ignored` | 4 passed on real Kafka. TLS with verified peer and name, SASL PLAIN, OAuth callback, and broker commit authorization rejection after successful processing. |
+| `bash scripts/verify-lifecycle.sh` | Passed on Linux. A separate process wrote the restart token through Redis and the consumer exited cleanly. The native SIGTERM scenario exited with code 130. |
 | `KAFKA_LOAD_MESSAGES=1000000 cargo run --example soak` | Published and consumed all 1,000,000 records in sequence in 236.120 seconds on this local debug build. Mean end-to-end latency was 27,826 µs and the maximum was 559,233 µs. Sampled RSS ranged from 17,436 to 20,352 KiB. |
 | `cargo +nightly fuzz run wire_formats -- -max_total_time=30 -max_len=16384` | 41,001 inputs in 31 seconds without a crash. |
+
+## Final Rust checks
+
+| Command | Result on Rust 1.99.0 under WSL |
+| --- | --- |
+| `cargo fmt --check` | Passed. |
+| `cargo check --locked` | Passed. |
+| `cargo check --locked --no-default-features` | Passed. |
+| `cargo test --locked` | 45 passed, 0 failed, including two README doctests. |
+| `cargo test --locked --all-features` | 50 passed, 0 failed. 16 integration cases are explicitly ignored in this command and run with broker fixtures separately. |
+| `cargo clippy --locked --all-targets --all-features -- -D warnings` | Passed. |
+| `RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps --all-features` | Passed. |
+| Feature builds with defaults disabled | JSON, Avro, SSL, SASL, Zstd, CMake, and dynamic linking passed. The full static bundle is tracked separately below. |
+
+## Packaging
+
+The package list and cargo publish dry run succeeded on the documented revision before the final test and timeout-guard updates. Cargo verified the package and skipped upload in dry-run mode. Recheck packaging after those updates.
 
 ## Long-running verification
 
@@ -32,4 +50,4 @@ The first 24-hour soak and fuzz attempts were interrupted when WSL restarted. No
 
 ## Platform and release status
 
-Native macOS and Windows test executions are pending. CI definitions exist, but no remote branch or workflow was executed by this task. GSSAPI credentials and a Kerberos broker were unavailable. The final feature matrix, lint, documentation, package list, and publish dry run are tracked by this report after completion.
+Native macOS and Windows test executions are pending. CI definitions exist, but no remote branch or workflow was executed by this task. GSSAPI credentials and a Kerberos broker were unavailable. The local report records build and release checks separately from the soak and platform gates.

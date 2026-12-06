@@ -104,4 +104,4 @@ Use the [migration guide](docs/migration-from-php.md) and [compatibility matrix]
 
 ## License
 
-MIT. Original Laravel Kafka code and design copyright © 2021 Mateus Junges. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+MIT. Original Laravel Kafka code and design copyright © 2021 Mateus Junges. See `LICENSE` and `NOTICE` in the source distribution.

@@ -60,3 +60,22 @@ The test reference in each row names behavioral coverage for that component. Ref
 | PHP `Conditionable`, `Macroable` and per-class doc helpers | Use Rust control flow, builder functions, and explicit registries. | Compiled examples |
 
 Producer acknowledgments, processing side effects, queue dispatch and group commits are separate operations. The tests verify observable cursor changes. They do not prove a global delivery guarantee.
+
+## Public entry-point mapping
+
+| PHP API family | Rust API |
+| --- | --- |
+| `publish`, `asyncPublish`, `publishAsync`, `fresh`, `consumer` | `KafkaManager::{publish,async_publish,publish_async,fresh,consumer}`. Pass brokers or group overrides through the builders. |
+| `shouldFake`, `shouldReceiveMessages`, `Kafka::fake` | `KafkaFake::new`, `KafkaFake::install`, and `KafkaFake::should_receive_messages`. The real application container supplies bindings. |
+| `withBody`, `withBodyKey`, `forgetBodyKey`, `withHeaders`, `withHeader`, `withKey`, `onTopic`, `toArray` | `Message::{with_body,with_body_key,forget_body_key,with_headers,with_header,with_key,on_topic,parts}`. The identifier is applied at publish time. |
+| `getTopicName`, `getPartition`, `getHeaders`, `getKey`, `getBody`, `getOffset`, `getTimestamp` | `KafkaMessage::{topic,partition,headers,key,body}` and `ConsumedMessage::{offset,timestamp}`; raw bytes are also available. |
+| Producer options and messages | `with_option(s)`, `with_message`, `with_kafka_key`, `with_body`, `with_body_key`, `with_header(s)`, `with_partition`, `on_topic`, `with_sasl`, `with_security_protocol`, and `with_debug`. |
+| Producer lifecycle and policy | `with_transactional_id`, `transactional`, `using_serializer`, `with_flush_retries`, `with_flush_timeout`, `with_flush_callback`, `build`, and `send`. Reusable sessions expose `produce`, `flush`, and transaction methods. |
+| Subscription and assignment builder methods | `subscribe`, `with_brokers`, `with_group_id`, `without_group`, `assign_partitions`, `assign_partitions_with_offsets`, `with_partition_assignment_callback`, and `with_rebalance_strategy`. |
+| Consumer processing and limit methods | `with_handler`, `with_middleware`, `using_deserializer`, `retry_failed_messages`, `retry_when`, `stop_on_failure`, `stop_on_failure_when`, `with_max_messages`, `with_max_time`, `with_dlq`, and `stop_after_last_message`. |
+| Consumer callbacks and config methods | `before_consuming`, `after_consuming`, `on_stop_consuming`, `with_option(s)`, `with_sasl`, `with_security_protocol`, and `with_restart_source`. |
+| Offset builder and runtime methods | `using_committer_factory`, `with_commit_batch_size`, `with_max_commit_retries`, `with_auto_commit`, and `with_manual_commit`. `ConsumerHandle` exposes stop, cancel stop, count, assignment, synchronous commit, and asynchronous commit. |
+| `setErrorCb`, `setLogCb`, `setStatsCb`, `setDrMsgCb`, `setOAuthBearerTokenRefreshCb`, `setRebalanceCb`, `setOffsetCommitCb`, `setConsumeCb` | `with_callbacks`, `with_rebalance_callback`, `with_offset_commit_callback`, and `with_message_callback`. Native callbacks require nonblocking, thread-safe code. |
+| Console option getters | `ConsumeCommand` exposes typed option fields. Broker addresses and SASL credentials come from `KafkaConfig`, and explicit command overrides apply to the consumer builder. |
+| Registry lookup and mapping helpers | `add_body_schema_for_topic`, `add_key_schema_for_topic`, `body_mapping`, `key_mapping`, `body_mappings`, `key_mappings`, `body_schema`, `key_schema`, and `writer_schema`. An absent mapping is represented as `None`. |
+| Fake fluent and assertion methods | The regular builders and `KafkaFake` support recording, fixtures, find/filter, body/key/header comparison, topic filters, exact counts, and empty assertions. PHP's public low-level fake configuration methods and callback-forwarding internals have no separate Rust entry point. |
