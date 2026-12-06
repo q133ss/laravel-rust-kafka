@@ -22,3 +22,10 @@
 - php tests/fixtures/generate_php_json.php generated php_json.json using the PHP serializer flags.
 - cargo test passed 21 tests, 0 failures.
 - cargo check --no-default-features passed.
+
+## Stage 3
+
+- cargo check and cargo fmt ran successfully.
+- cargo clippy --all-targets --all-features -- -D warnings passed with locally built librdkafka 2.16.0.
+- cargo test --features integration --test producer --test producer_tx passed 3 MockCluster tests and skipped the explicitly ignored broker test.
+- cargo test --features integration --test producer_tx -- --ignored passed 1 test against Apache Kafka 4.1.1 in Docker. A read_committed consumer observed the committed record and skipped the aborted record.

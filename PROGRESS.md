@@ -2,7 +2,7 @@
 
 ## Current stage
 
-Stage 3, producer and transactions.
+Stage 4, consumer core and offset ownership.
 
 ## Completed
 
@@ -15,12 +15,14 @@ Stage 3, producer and transactions.
 
 - Implemented JSON and raw codecs, verified the PHP-generated JSON fixture and exercised malformed, empty and null payloads.
 
+- Implemented the real synchronous and cached asynchronous producer, typed client callbacks, events and transaction operations. Verified successful delivery, broker failures and real transactions.
+
 ## Pending
 
-- Stage 3 through stage 15, with verification tracked in TEST_REPORT.md.
+- Producer fake and framework event tests, plus stages 4 through 15.
 - Native Windows and macOS verification.
 - PHP harness. The host PHP executable is missing the rdkafka extension.
 
 ## Next
 
-Implement producer enqueue and delivery reporting, including bounded async backlog and transactional operations.
+Implement the consumer loop and ownership-checked offsets. Keep DLQ delivery and graceful stopping independent of group offset advancement.

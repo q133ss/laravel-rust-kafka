@@ -73,6 +73,18 @@ impl From<KafkaError> for HandlerError {
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum KafkaError {
+    /// A Laravel operation failed.
+    #[error("Laravel integration error: {0}")]
+    Framework(String),
+    /// The transaction operation can be retried explicitly.
+    #[error("retryable Kafka transaction error: {0}")]
+    TransactionRetry(#[source] Box<KafkaError>),
+    /// Abort the active transaction before starting a new one.
+    #[error("Kafka transaction requires abort: {0}")]
+    TransactionAbort(#[source] Box<KafkaError>),
+    /// The transaction operation failed permanently.
+    #[error("fatal Kafka transaction error: {0}")]
+    TransactionFatal(#[source] Box<KafkaError>),
     /// The Kafka client reported an error.
     #[error(transparent)]
     Client(#[from] rdkafka::error::KafkaError),

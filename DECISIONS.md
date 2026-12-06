@@ -11,3 +11,9 @@ Use Ubuntu 24.04 under WSL for local Rust checks. The Windows host lacked a Rust
 ## Consumer delivery semantics
 
 The PHP consumer can store offsets on fetch and commit them in the background. It also explicitly invokes a committer after handling a record. In the default path, the regular committer advances after an unhandled handler failure, unless the failure policy stops the consumer. Those paths permit lost processing and replay under different failures. Document the individual offset transitions and verify them before claiming a delivery guarantee.
+
+## Producer delivery and native builds
+
+Use FutureProducer::send_result to separate local enqueue from broker acknowledgment. Keep at most 1,024 pending delivery reports per producer, and flush to make room. Delivery-report suppression is disabled so that successful reports always resolve. Synchronous sends verify their own delivery, and asynchronous sends require flush for confirmation. Explicit flush remains required before dropping a session.
+
+The dynamic-linking feature takes precedence over cmake-build in rdkafka-sys. Local all-features builds therefore use librdkafka 2.16.0 built from the crate's bundled source and exposed through pkg-config. Ubuntu's librdkafka 2.3.0 cannot satisfy that dependency.
