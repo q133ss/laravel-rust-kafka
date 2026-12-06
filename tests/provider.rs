@@ -89,6 +89,28 @@ async fn command_requires_topics_and_known_handler_and_accepts_php_aliases() {
         "kafka:consume --topics cli --consumer test --deserializer raw --groupId '?' --maxMessage 1 --maxTime 8 --securityProtocol PLAINTEXT",
     )).await.unwrap().assert_successful();
     assert_eq!(observed.lock().unwrap().as_slice(), ["cli"]);
+
+    use rdkafka::{
+        ClientConfig, Offset, TopicPartitionList,
+        consumer::{Consumer, StreamConsumer},
+    };
+    let inspector: StreamConsumer = ClientConfig::new()
+        .set("bootstrap.servers", cluster.bootstrap_servers())
+        .set("group.id", "configured-test-group")
+        .create()
+        .unwrap();
+    let mut list = TopicPartitionList::new();
+    list.add_partition("cli", 0);
+    let offset = tokio::task::spawn_blocking(move || {
+        inspector
+            .committed_offsets(list, Duration::from_secs(8))
+            .unwrap()
+            .elements()[0]
+            .offset()
+    })
+    .await
+    .unwrap();
+    assert_eq!(offset, Offset::Offset(1));
 }
 
 #[tokio::test]

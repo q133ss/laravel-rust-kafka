@@ -22,11 +22,11 @@ fn compose(args: &[&str]) {
     );
 }
 
-struct Paused;
+struct Paused(&'static str);
 
 impl Drop for Paused {
     fn drop(&mut self) {
-        compose(&["unpause", "kafka"]);
+        compose(&["unpause", self.0]);
     }
 }
 
@@ -54,7 +54,7 @@ async fn async_producer_reports_pause_timeout_and_recovers_after_restart() {
     flush_success(&producer).await;
 
     compose(&["pause", "kafka"]);
-    let paused = Paused;
+    let paused = Paused("kafka");
     send("network interrupted").await.unwrap();
     assert!(producer.flush().await.is_err());
     drop(paused);
@@ -80,4 +80,45 @@ async fn flush_success(producer: &laravel_rust_kafka::producer::Producer) {
     })
     .await
     .unwrap();
+}
+
+#[cfg(feature = "avro")]
+#[tokio::test]
+#[ignore = "pauses the dedicated Docker Compose Schema Registry"]
+async fn kafka_operation_fails_cleanly_while_registry_is_paused() {
+    use laravel_rust_kafka::{
+        KafkaError,
+        avro::{AvroSerializer, ConfluentSchemaRegistry, KafkaAvroSchema},
+    };
+    use std::sync::Arc;
+
+    let schema_registry =
+        std::env::var("KAFKA_TEST_REGISTRY").unwrap_or_else(|_| "http://localhost:18081".into());
+    let registry = ConfluentSchemaRegistry::new(schema_registry).unwrap();
+    registry.add_body_schema_for_topic(
+        "registry-fault",
+        KafkaAvroSchema::latest("registry-fault-value"),
+    );
+    compose(&["pause", "schema-registry"]);
+    let pause = Paused("schema-registry");
+    let brokers =
+        std::env::var("KAFKA_TEST_BROKERS").unwrap_or_else(|_| "localhost:19092".to_owned());
+    let kafka = KafkaManager::new(KafkaConfig {
+        brokers,
+        ..Default::default()
+    });
+    let result = tokio::time::timeout(
+        Duration::from_secs(8),
+        kafka
+            .publish("registry-fault")
+            .with_body(serde_json::json!({"id": 42}))
+            .using_serializer(AvroSerializer::new(Arc::new(registry)))
+            .send(),
+    )
+    .await;
+    drop(pause);
+    assert!(matches!(
+        result.unwrap(),
+        Err(KafkaError::SchemaRegistry(_))
+    ));
 }

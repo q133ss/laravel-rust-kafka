@@ -43,7 +43,7 @@ impl Fixture {
             ..Default::default()
         });
         Self {
-            cluster: cluster,
+            cluster,
             manager,
             brokers,
         }

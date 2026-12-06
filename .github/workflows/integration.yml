@@ -10,7 +10,7 @@ jobs:
       - run: docker compose -f docker/docker-compose.yml up -d --wait
       - run: docker compose -f docker/docker-compose.yml --profile php-harness build php-harness
       - run: cargo +1.99.0 test --locked --features avro,integration --test cross_language --test integration_kafka --test producer_tx -- --ignored
-      - run: cargo +1.99.0 test --locked --features integration --test integration_faults -- --ignored
+      - run: cargo +1.99.0 test --locked --features avro,integration --test integration_faults -- --ignored --test-threads=1
       - run: docker compose -f docker/security-compose.yml up -d --wait
       - run: docker compose -f docker/security-compose.yml cp kafka:/tmp/laravel-rust-kafka-test-ca.pem /tmp/kafka-test-ca.pem
       - run: KAFKA_TEST_TLS_CA=/tmp/kafka-test-ca.pem cargo +1.99.0 test --locked --features ssl,integration --test integration_security -- --ignored

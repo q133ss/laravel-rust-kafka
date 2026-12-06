@@ -128,3 +128,120 @@ async fn authenticates_with_sasl_plain() {
 async fn authenticates_using_an_oauth_refresh_callback() {
     roundtrip("localhost:19194", Authentication::OAuth).await;
 }
+
+#[tokio::test]
+#[ignore = "requires docker/security-compose.yml and KAFKA_TEST_TLS_CA"]
+async fn real_broker_commit_authorization_failure_preserves_offset() {
+    use laravel_rust_kafka::KafkaError;
+    use rdkafka::{
+        ClientConfig, TopicPartitionList,
+        consumer::{Consumer, StreamConsumer},
+        types::RDKafkaErrorCode,
+    };
+
+    let group = format!("denied-{}", uuid::Uuid::new_v4());
+    let topic = format!("commit-fault-{}", uuid::Uuid::new_v4());
+    let brokers = "localhost:19193";
+    let kafka = KafkaManager::new(KafkaConfig {
+        brokers: brokers.into(),
+        ..Default::default()
+    });
+    let sasl = Sasl::new(
+        "fixture",
+        "fixture-password",
+        "PLAIN",
+        SecurityProtocol::SaslPlaintext,
+    );
+    kafka
+        .publish(&*topic)
+        .with_sasl(sasl.clone())
+        .using_serializer(RawSerializer)
+        .with_body("processed")
+        .send()
+        .await
+        .unwrap();
+    let consumer = kafka
+        .consumer([topic.clone()])
+        .with_group_id(group.clone())
+        .with_sasl(sasl)
+        .assign_partitions(vec![TopicPartition::new(&topic, 0, Offset::Beginning)])
+        .with_max_messages(1)
+        .with_max_commit_retries(0)
+        .using_deserializer(RawDeserializer)
+        .with_handler(handler_fn({
+            let group = group.clone();
+            move |msg, _| {
+                let group = group.clone();
+                async move {
+                    assert_eq!(msg.raw_payload().unwrap().as_ref(), b"processed");
+                    tokio::task::spawn_blocking(move || deny_group_commits(&group))
+                        .await
+                        .map_err(KafkaError::from)?;
+                    Ok(())
+                }
+            }
+        }))
+        .build()
+        .unwrap();
+    let result = tokio::time::timeout(Duration::from_secs(15), consumer.consume())
+        .await
+        .unwrap();
+    assert_eq!(consumer.handle().consumed_messages_count(), 1);
+    assert_eq!(
+        result.as_ref().err().and_then(KafkaError::client_code),
+        Some(RDKafkaErrorCode::GroupAuthorizationFailed)
+    );
+
+    let allowed: StreamConsumer = ClientConfig::new()
+        .set("bootstrap.servers", "localhost:19192")
+        .set("security.protocol", "SSL")
+        .set(
+            "ssl.ca.location",
+            std::env::var("KAFKA_TEST_TLS_CA").unwrap(),
+        )
+        .set("group.id", group)
+        .create()
+        .unwrap();
+    let mut list = TopicPartitionList::new();
+    list.add_partition(&topic, 0);
+    let offset = tokio::task::spawn_blocking(move || {
+        allowed
+            .committed_offsets(list, Duration::from_secs(8))
+            .unwrap()
+            .elements()[0]
+            .offset()
+    })
+    .await
+    .unwrap();
+    assert_eq!(offset, Offset::Invalid);
+}
+
+fn deny_group_commits(group: &str) {
+    let docker = std::env::var_os("KAFKA_TEST_DOCKER").unwrap_or_else(|| "docker".into());
+    let acl = std::process::Command::new(docker)
+        .args([
+            "compose",
+            "-f",
+            "docker/security-compose.yml",
+            "exec",
+            "-T",
+            "kafka",
+            "/opt/kafka/bin/kafka-acls.sh",
+            "--bootstrap-server",
+            "kafka:29092",
+            "--add",
+            "--deny-principal",
+            "User:fixture",
+            "--operation",
+            "Read",
+            "--group",
+            group,
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        acl.status.success(),
+        "ACL fixture failed: {}",
+        String::from_utf8_lossy(&acl.stderr)
+    );
+}
