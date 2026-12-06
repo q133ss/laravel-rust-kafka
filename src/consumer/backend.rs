@@ -246,6 +246,7 @@ impl ConsumerBackend for RealConsumer {
             Err(_) => Ok(Poll::Timeout),
             Ok(Err(ClientError::MessageConsumption(
                 RDKafkaErrorCode::BrokerTransportFailure
+                | RDKafkaErrorCode::AllBrokersDown
                 | RDKafkaErrorCode::UnknownTopicOrPartition
                 | RDKafkaErrorCode::OperationTimedOut
                 | RDKafkaErrorCode::UnknownTopic

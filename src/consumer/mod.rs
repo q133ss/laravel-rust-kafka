@@ -245,6 +245,11 @@ impl Consumer {
                     self.handle.stop_consuming();
                 }
                 Poll::Exhausted => break,
+                Poll::Ignored => {
+                    // Transport and metadata errors can be returned immediately
+                    // by librdkafka. Yield briefly instead of spinning.
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
                 _ => {}
             }
             for callback in &self.settings.after {
