@@ -20,6 +20,7 @@ use rdkafka::{
     admin::{AdminClient, AdminOptions, NewTopic, TopicReplication},
     client::DefaultClientContext,
     consumer::{Consumer, StreamConsumer},
+    types::RDKafkaErrorCode,
 };
 use tokio::sync::Notify;
 
@@ -39,24 +40,36 @@ fn unique(prefix: &str) -> String {
 }
 
 async fn topic(config: &KafkaConfig, name: &str, partitions: i32, max_bytes: Option<&str>) {
-    let admin: AdminClient<DefaultClientContext> = ClientConfig::new()
-        .set("bootstrap.servers", &config.brokers)
-        .create()
-        .unwrap();
-    let mut definition = NewTopic::new(name, partitions, TopicReplication::Fixed(1));
-    if let Some(max_bytes) = max_bytes {
-        definition = definition.set("max.message.bytes", max_bytes);
+    let mut last_error = None;
+    for attempt in 0..6 {
+        let admin: AdminClient<DefaultClientContext> = ClientConfig::new()
+            .set("bootstrap.servers", &config.brokers)
+            .create()
+            .unwrap();
+        let mut definition = NewTopic::new(name, partitions, TopicReplication::Fixed(1));
+        if let Some(max_bytes) = max_bytes {
+            definition = definition.set("max.message.bytes", max_bytes);
+        }
+        match admin
+            .create_topics(
+                &[definition],
+                &AdminOptions::new().operation_timeout(Some(TIMEOUT)),
+            )
+            .await
+        {
+            Ok(mut results) => match results.pop().expect("one create result") {
+                Ok(_) => return,
+                Err((_, RDKafkaErrorCode::TopicAlreadyExists)) => return,
+                Err((_, code)) => last_error = Some(code.to_string()),
+            },
+            Err(error) => last_error = Some(error.to_string()),
+        }
+        tokio::time::sleep(Duration::from_millis(250 * (attempt + 1))).await;
     }
-    admin
-        .create_topics(
-            &[definition],
-            &AdminOptions::new().operation_timeout(Some(TIMEOUT)),
-        )
-        .await
-        .unwrap()
-        .pop()
-        .unwrap()
-        .unwrap();
+    panic!(
+        "could not create topic {name}: {}",
+        last_error.expect("at least one error")
+    );
 }
 
 async fn committed(config: &KafkaConfig, topic: &str, group: &str) -> Offset {
