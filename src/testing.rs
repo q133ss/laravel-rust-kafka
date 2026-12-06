@@ -151,16 +151,15 @@ impl FakeState {
     }
 
     fn extend_incoming(&self, records: impl IntoIterator<Item = ConsumedMessage>) -> Result<()> {
-        let mut state = self.access();
-        let available = self.capacity.saturating_sub(state.incoming.len());
-        let mut records = records
+        let records = records
             .into_iter()
-            .take(available.saturating_add(1))
+            .take(self.capacity.saturating_add(1))
             .collect::<Vec<_>>();
-        if records.len() > available {
+        let mut state = self.access();
+        if records.len() > self.capacity.saturating_sub(state.incoming.len()) {
             return Err(KafkaError::FakeCapacity);
         }
-        state.incoming.extend(records.drain(..));
+        state.incoming.extend(records);
         Ok(())
     }
 

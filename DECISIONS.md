@@ -29,3 +29,11 @@ Avro codecs read the writer's ID from the envelope and use the topic mapping as 
 ## Local verification
 
 The Windows host lacked a Rust toolchain. Local checks use Ubuntu under WSL. After a WSL restart, move build artifacts to the D: volume and disable debug information and incremental compilation for local verification to limit host disk pressure. The original PHP checkout remains read-only.
+
+## Native timeouts
+
+librdkafka uses signed milliseconds for transaction deadlines. Reject durations above that range before reaching the client so large timeouts cannot become negative or block indefinitely.
+
+## Source package contents
+
+Cargo generates the normalized manifest, VCS metadata and lockfile during packaging. The source tarball contains the library, examples, documentation, license and tests. The Docker stacks, fuzz corpus, local logs and build caches stay outside the package.

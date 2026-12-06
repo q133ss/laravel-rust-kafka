@@ -21,6 +21,18 @@ use self::backend::{ProducerBackend, Report};
 /// Callback invoked after a successful flush with all delivered messages in enqueue order.
 pub type FlushCallback = dyn Fn(&[Message]) + Send + Sync;
 
+// librdkafka's transaction APIs accept signed millisecond timeouts.
+const MAX_NATIVE_TIMEOUT: Duration = Duration::from_millis(i32::MAX as u64);
+
+fn validate_timeout(timeout: Duration) -> Result<()> {
+    if timeout > MAX_NATIVE_TIMEOUT {
+        return Err(KafkaError::Configuration(
+            "Kafka producer timeout exceeds i32::MAX milliseconds".into(),
+        ));
+    }
+    Ok(())
+}
+
 const MAX_PENDING: usize = 1024;
 static DROP_FLUSHES: Semaphore = Semaphore::const_new(4);
 
@@ -267,6 +279,7 @@ impl Producer {
 
     /// Commits the active transaction.
     pub async fn commit_transaction(&self, timeout: Duration) -> Result<()> {
+        validate_timeout(timeout)?;
         self.flush().await?;
         self.transaction(Transaction::Commit, timeout).await
     }
@@ -277,6 +290,7 @@ impl Producer {
     }
 
     async fn transaction(&self, operation: Transaction, timeout: Duration) -> Result<()> {
+        validate_timeout(timeout)?;
         let mut state = self.0.state.clone().lock_owned().await;
         let inner = self.0.clone();
         tokio::task::spawn_blocking(move || {

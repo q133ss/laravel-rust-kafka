@@ -138,3 +138,12 @@ async fn flush_timeout_keeps_delivery_for_a_later_attempt() {
     .await
     .unwrap();
 }
+
+#[test]
+fn rejects_flush_timeouts_outside_the_native_range() {
+    let builder = manager("localhost:19092".into()).publish("bounded");
+    assert!(matches!(
+        builder.with_flush_timeout(Duration::MAX).build(),
+        Err(laravel_rust_kafka::KafkaError::Configuration(_))
+    ));
+}

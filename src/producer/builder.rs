@@ -230,6 +230,7 @@ impl ProducerBuilder {
                 "flush timeout and attempts must be positive".into(),
             ));
         }
+        super::validate_timeout(flush_timeout)?;
         let config = client_config(options)?;
         let backend: Box<dyn backend::ProducerBackend> = if let Some(state) = &self.fake {
             Box::new(super::fake::FakeProducer(state.clone()))
